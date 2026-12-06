@@ -2,6 +2,7 @@ package br.com.aldemir.galeria.feature.gallery
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import br.com.aldemir.galeria.core.gallery.Album
 import br.com.aldemir.galeria.core.gallery.GalleryRepository
 import br.com.aldemir.galeria.core.gallery.Photo
 import br.com.aldemir.galeria.core.gallery.createGalleryRepository
@@ -21,6 +22,9 @@ enum class GalleryTab { All, Favorites }
 data class GalleryUiState(
     val isLoading: Boolean = true,
     val photos: List<Photo> = emptyList(),
+    val allPhotos: List<Photo> = emptyList(),
+    val albums: List<Album> = emptyList(),
+    val selectedBucketId: String? = null,
     val error: String? = null,
     val permissionStatus: PermissionStatus? = null,
     val selectedIds: Set<String> = emptySet(),
@@ -68,14 +72,34 @@ class GalleryViewModel(
         _uiState.update { it.copy(activeTab = tab) }
     }
 
+    fun selectAlbum(bucketId: String?) {
+        _uiState.update { state ->
+            val filteredPhotos = if (bucketId == null) {
+                state.allPhotos
+            } else {
+                state.allPhotos.filter { it.bucketId == bucketId }
+            }
+            state.copy(
+                selectedBucketId = bucketId,
+                photos = filteredPhotos,
+                selectedIds = emptySet()
+            )
+        }
+    }
+
     fun toggleFavorite(photo: Photo) {
         val nowFavorite = !photo.isFavorite
         favorites.setFavorite(photo.id, nowFavorite)
         _uiState.update { state ->
+            val updatedPhotos = state.photos.map {
+                if (it.id == photo.id) it.copy(isFavorite = nowFavorite) else it
+            }
+            val updatedAll = state.allPhotos.map {
+                if (it.id == photo.id) it.copy(isFavorite = nowFavorite) else it
+            }
             state.copy(
-                photos = state.photos.map {
-                    if (it.id == photo.id) it.copy(isFavorite = nowFavorite) else it
-                },
+                photos = updatedPhotos,
+                allPhotos = updatedAll,
             )
         }
     }
@@ -129,7 +153,20 @@ class GalleryViewModel(
             if (permission.photoPermissionStatus() != PermissionStatus.Granted) return@launch
             try {
                 val photos = withFavorites(repository.loadPhotos())
-                _uiState.update { it.copy(photos = photos, error = null) }
+                val albums = computeAlbums(photos)
+                _uiState.update { state ->
+                    val filteredPhotos = if (state.selectedBucketId == null) {
+                        photos
+                    } else {
+                        photos.filter { it.bucketId == state.selectedBucketId }
+                    }
+                    state.copy(
+                        photos = filteredPhotos,
+                        allPhotos = photos,
+                        albums = albums,
+                        error = null
+                    )
+                }
             } catch (_: Exception) {
                 // Mantém a lista atual em caso de falha transitória.
             }
@@ -140,14 +177,37 @@ class GalleryViewModel(
         _uiState.value = GalleryUiState(isLoading = true)
         try {
             val photos = withFavorites(repository.loadPhotos())
+            val albums = computeAlbums(photos)
+            val selectedBucketId = _uiState.value.selectedBucketId
+            val filteredPhotos = if (selectedBucketId == null) {
+                photos
+            } else {
+                photos.filter { it.bucketId == selectedBucketId }
+            }
             _uiState.value = GalleryUiState(
                 isLoading = false,
-                photos = photos,
+                photos = filteredPhotos,
+                allPhotos = photos,
+                albums = albums,
+                selectedBucketId = selectedBucketId,
                 permissionStatus = PermissionStatus.Granted,
             )
         } catch (e: Exception) {
             showError(e.message ?: "Não foi possível carregar as fotos.")
         }
+    }
+
+    private fun computeAlbums(photos: List<Photo>): List<Album> {
+        return photos.groupBy { it.bucketId }
+            .map { (bucketId, bucketPhotos) ->
+                Album(
+                    id = bucketId,
+                    name = bucketPhotos.firstOrNull()?.bucketName ?: "Galeria",
+                    coverUri = bucketPhotos.firstOrNull()?.uri,
+                    photoCount = bucketPhotos.size
+                )
+            }
+            .sortedBy { it.name }
     }
 
     private fun withFavorites(photos: List<Photo>): List<Photo> {

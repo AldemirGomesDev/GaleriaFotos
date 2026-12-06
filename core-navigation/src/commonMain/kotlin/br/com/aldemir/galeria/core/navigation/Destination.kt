@@ -11,6 +11,9 @@ sealed interface Destination {
     /** Grade com todas as fotos. */
     data object GalleryList : Destination
 
+    /** Tela de álbuns/pastas. */
+    data object Albums : Destination
+
     /** Visualizador em tela cheia, iniciando no índice [index]. */
     data class PhotoViewer(val index: Int) : Destination
     data object Settings : Destination

@@ -13,4 +13,6 @@ data class Photo(
     val height: Int,
     val isFavorite: Boolean = false,
     val isVideo: Boolean = false,
+    val bucketId: String = "default",
+    val bucketName: String = "Galeria",
 )
