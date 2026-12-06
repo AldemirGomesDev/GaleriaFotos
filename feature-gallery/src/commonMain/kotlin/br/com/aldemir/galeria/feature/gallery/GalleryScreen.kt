@@ -14,7 +14,9 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -57,6 +59,8 @@ fun GalleryScreen(
     onRetry: () -> Unit,
     onRequestPermission: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenAlbums: () -> Unit,
+    onSelectAlbum: (String?) -> Unit,
     onSelectTab: (GalleryTab) -> Unit,
     onPhotoClick: (Photo) -> Unit,
     onToggleSelection: (String) -> Unit,
@@ -83,15 +87,26 @@ fun GalleryScreen(
             Column {
                 TopAppBar(
                     title = {
+                        val albumName = uiState.albums.find { it.id == uiState.selectedBucketId }?.name
                         Text(
-                            if (selectionMode) "${uiState.selectedIds.size} selecionada(s)"
-                            else "Galeria",
+                            when {
+                                selectionMode -> "${uiState.selectedIds.size} selecionada(s)"
+                                albumName != null -> albumName
+                                else -> "Galeria"
+                            }
                         )
                     },
                     navigationIcon = {
-                        if (selectionMode) {
-                            TextButton(onClick = onClearSelection) {
-                                Text("Cancelar")
+                        when {
+                            selectionMode -> {
+                                TextButton(onClick = onClearSelection) {
+                                    Text("Cancelar")
+                                }
+                            }
+                            uiState.selectedBucketId != null -> {
+                                IconButton(onClick = { onSelectAlbum(null) }) {
+                                    Icon(Icons.Default.ArrowBack, contentDescription = "Todas as fotos")
+                                }
                             }
                         }
                     },
@@ -123,14 +138,24 @@ fun GalleryScreen(
                                     Icon(Icons.Filled.Delete, contentDescription = "Excluir")
                                 }
                             }
-                        }
-                        TooltipBox(
-                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                            tooltip = { Text("Política de privacidade") },
-                            state = rememberTooltipState(),
-                        ) {
-                            IconButton(onClick = onSettingsSelected) {
-                                Icon(Icons.Filled.Settings, contentDescription = "Privacidade")
+                        } else {
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                                tooltip = { Text("Álbuns") },
+                                state = rememberTooltipState(),
+                            ) {
+                                IconButton(onClick = onOpenAlbums) {
+                                    Icon(Icons.Default.Folder, contentDescription = "Álbuns")
+                                }
+                            }
+                            TooltipBox(
+                                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                                tooltip = { Text("Política de privacidade") },
+                                state = rememberTooltipState(),
+                            ) {
+                                IconButton(onClick = onSettingsSelected) {
+                                    Icon(Icons.Filled.Settings, contentDescription = "Privacidade")
+                                }
                             }
                         }
                     },

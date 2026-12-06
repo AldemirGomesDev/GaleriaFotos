@@ -45,6 +45,8 @@ internal class IosGalleryRepository : GalleryRepository {
                         width = asset.pixelWidth.toInt(),
                         height = asset.pixelHeight.toInt(),
                         isVideo = isVideo,
+                        bucketId = "camera_roll",
+                        bucketName = "Câmera",
                     ),
                 )
             }

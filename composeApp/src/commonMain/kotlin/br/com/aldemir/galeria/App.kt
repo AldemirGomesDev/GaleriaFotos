@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import br.com.aldemir.galeria.core.navigation.Destination
 import br.com.aldemir.galeria.core.permission.PermissionStatus
+import br.com.aldemir.galeria.feature.gallery.AlbumsScreen
 import br.com.aldemir.galeria.feature.gallery.GalleryScreen
 import br.com.aldemir.galeria.feature.gallery.GalleryViewModel
 import br.com.aldemir.galeria.feature.gallery.PhotoViewerScreen
@@ -56,6 +57,8 @@ fun App() {
                 onRetry = viewModel::load,
                 onRequestPermission = viewModel::requestPermission,
                 onOpenSettings = viewModel::openSettings,
+                onOpenAlbums = { destination = Destination.Albums },
+                onSelectAlbum = viewModel::selectAlbum,
                 onSelectTab = viewModel::selectTab,
                 onPhotoClick = { photo ->
                     val index = uiState.photos.indexOfFirst { it.id == photo.id }
@@ -69,6 +72,14 @@ fun App() {
                 onSettingsSelected = {
                     destination = Destination.Settings
                 }
+            )
+            is Destination.Albums -> AlbumsScreen(
+                albums = uiState.albums,
+                onAlbumClick = { bucketId ->
+                    viewModel.selectAlbum(bucketId)
+                    destination = Destination.GalleryList
+                },
+                onBack = { destination = Destination.GalleryList }
             )
             is Destination.PhotoViewer -> PhotoViewerScreen(
                 photos = uiState.photos,

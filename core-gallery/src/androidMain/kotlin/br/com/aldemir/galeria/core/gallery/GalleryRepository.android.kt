@@ -59,6 +59,8 @@ internal class AndroidGalleryRepository(
             MediaStore.MediaColumns.SIZE,
             MediaStore.MediaColumns.WIDTH,
             MediaStore.MediaColumns.HEIGHT,
+            MediaStore.MediaColumns.BUCKET_ID,
+            MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
         )
         // Do mais recente para o mais antigo, pela data de captura (DATE_TAKEN, em ms) ou,
         // quando ela não existe, pela data de modificação (DATE_MODIFIED, em s -> *1000).
@@ -74,6 +76,8 @@ internal class AndroidGalleryRepository(
             val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
             val widthCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.WIDTH)
             val heightCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.HEIGHT)
+            val bucketIdCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_ID)
+            val bucketNameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
 
             while (cursor.moveToNext()) {
                 val rawId = cursor.getLong(idCol)
@@ -89,6 +93,8 @@ internal class AndroidGalleryRepository(
                     width = cursor.getInt(widthCol),
                     height = cursor.getInt(heightCol),
                     isVideo = isVideo,
+                    bucketId = cursor.getString(bucketIdCol) ?: "unknown",
+                    bucketName = cursor.getString(bucketNameCol) ?: "Galeria",
                 )
             }
         }
