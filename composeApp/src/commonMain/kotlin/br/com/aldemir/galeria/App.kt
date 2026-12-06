@@ -20,6 +20,7 @@ import br.com.aldemir.galeria.core.permission.PermissionStatus
 import br.com.aldemir.galeria.feature.gallery.GalleryScreen
 import br.com.aldemir.galeria.feature.gallery.GalleryViewModel
 import br.com.aldemir.galeria.feature.gallery.PhotoViewerScreen
+import br.com.aldemir.galeria.feature.gallery.SettingsScreen
 
 @Composable
 fun App() {
@@ -65,6 +66,9 @@ fun App() {
                 onClearSelection = viewModel::clearSelection,
                 onShareSelected = viewModel::shareSelected,
                 onDeleteSelected = viewModel::deleteSelected,
+                onSettingsSelected = {
+                    destination = Destination.Settings
+                }
             )
             is Destination.PhotoViewer -> PhotoViewerScreen(
                 photos = uiState.photos,
@@ -77,6 +81,11 @@ fun App() {
                     }
                 },
                 onToggleFavorite = viewModel::toggleFavorite,
+            )
+            is Destination.Settings -> SettingsScreen(
+                onBack = {
+                    destination = Destination.GalleryList
+                }
             )
         }
     }

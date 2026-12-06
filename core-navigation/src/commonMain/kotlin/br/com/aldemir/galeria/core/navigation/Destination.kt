@@ -13,4 +13,5 @@ sealed interface Destination {
 
     /** Visualizador em tela cheia, iniciando no índice [index]. */
     data class PhotoViewer(val index: Int) : Destination
+    data object Settings : Destination
 }
