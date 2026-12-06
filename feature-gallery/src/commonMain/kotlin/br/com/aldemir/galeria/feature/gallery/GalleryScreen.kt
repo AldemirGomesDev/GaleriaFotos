@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -63,6 +64,7 @@ fun GalleryScreen(
     onClearSelection: () -> Unit,
     onShareSelected: () -> Unit,
     onDeleteSelected: () -> Unit,
+    onSettingsSelected: () -> Unit,
 ) {
     val selectionMode = uiState.selectedIds.isNotEmpty()
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -120,6 +122,15 @@ fun GalleryScreen(
                                 ) {
                                     Icon(Icons.Filled.Delete, contentDescription = "Excluir")
                                 }
+                            }
+                        }
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                            tooltip = { Text("Política de privacidade") },
+                            state = rememberTooltipState(),
+                        ) {
+                            IconButton(onClick = onSettingsSelected) {
+                                Icon(Icons.Filled.Settings, contentDescription = "Privacidade")
                             }
                         }
                     },
