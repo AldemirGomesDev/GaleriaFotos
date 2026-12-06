@@ -32,6 +32,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import br.com.aldemir.galeria.core.gallery.Album
 import coil3.compose.AsyncImage
+import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -131,4 +132,19 @@ fun AlbumCard(
             modifier = Modifier.padding(bottom = 4.dp, start = 4.dp, end = 4.dp)
         )
     }
+}
+
+@Preview
+@Composable
+fun AlbumsScreenPreview() {
+    val sampleAlbums = listOf(
+        Album(id = "1", name = "Camera", coverUri = null, photoCount = 12),
+        Album(id = "2", name = "WhatsApp Images", coverUri = null, photoCount = 45),
+        Album(id = "3", name = "Screenshots", coverUri = null, photoCount = 8),
+    )
+    AlbumsScreen(
+        albums = sampleAlbums,
+        onAlbumClick = {},
+        onBack = {}
+    )
 }

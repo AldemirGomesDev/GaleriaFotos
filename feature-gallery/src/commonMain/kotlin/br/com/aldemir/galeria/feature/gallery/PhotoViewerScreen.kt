@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.IntSize
 import br.com.aldemir.galeria.core.gallery.Photo
 import br.com.aldemir.galeria.core.gallery.hasSystemDeleteConfirmation
 import coil3.compose.AsyncImage
+import org.jetbrains.compose.ui.tooling.preview.Preview
 
 private const val MIN_SCALE = 1f
 private const val MAX_SCALE = 5f
@@ -314,5 +315,22 @@ private fun clampOffset(
     return Offset(
         x = offset.x.coerceIn(-maxX, maxX),
         y = offset.y.coerceIn(-maxY, maxY),
+    )
+}
+
+@Preview
+@Composable
+fun PhotoViewerScreenPreview() {
+    val samplePhotos = listOf(
+        Photo(id = "1", uri = "", name = "Photo 1.jpg", dateTaken = 123456789L, sizeBytes = 1024, width = 1080, height = 1920, isFavorite = true),
+        Photo(id = "2", uri = "", name = "Photo 2.jpg", dateTaken = 123456789L, sizeBytes = 2048, width = 1080, height = 1920, isFavorite = false),
+    )
+    PhotoViewerScreen(
+        photos = samplePhotos,
+        initialIndex = 0,
+        onBack = {},
+        onShare = {},
+        onDelete = {},
+        onToggleFavorite = {}
     )
 }

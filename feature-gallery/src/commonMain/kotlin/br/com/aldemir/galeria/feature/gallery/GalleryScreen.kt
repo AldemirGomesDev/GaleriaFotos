@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
@@ -46,10 +47,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import br.com.aldemir.galeria.core.gallery.Album
 import br.com.aldemir.galeria.core.gallery.Photo
 import br.com.aldemir.galeria.core.gallery.hasSystemDeleteConfirmation
 import br.com.aldemir.galeria.core.permission.PermissionStatus
 import br.com.aldemir.galeria.core.shared.ui.PhotoThumbnail
+import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -336,4 +339,40 @@ private fun ErrorState(
             Text("Tentar novamente")
         }
     }
+}
+
+@Preview
+@Composable
+fun GalleryScreenPreview() {
+    val samplePhotos = listOf(
+        Photo(id = "1", uri = "", name = "Photo 1.jpg", dateTaken = 123456789L, sizeBytes = 1024, width = 1080, height = 1920, isFavorite = true, bucketName = "Camera"),
+        Photo(id = "2", uri = "", name = "Photo 2.jpg", dateTaken = 123456789L, sizeBytes = 2048, width = 1080, height = 1920, isFavorite = false, bucketName = "Camera"),
+    )
+    val sampleAlbums = listOf(
+        Album(id = "cam", name = "Camera", coverUri = null, photoCount = 2)
+    )
+    val uiState = GalleryUiState(
+        isLoading = false,
+        photos = samplePhotos,
+        allPhotos = samplePhotos,
+        albums = sampleAlbums,
+        permissionStatus = PermissionStatus.Granted
+    )
+    GalleryScreen(
+        uiState = uiState,
+        gridState = rememberLazyGridState(),
+        onRetry = {},
+        onRequestPermission = {},
+        onOpenSettings = {},
+        onOpenAlbums = {},
+        onSelectAlbum = {},
+        onSelectTab = {},
+        onPhotoClick = {},
+        onToggleSelection = {},
+        onToggleFavorite = {},
+        onClearSelection = {},
+        onShareSelected = {},
+        onDeleteSelected = {},
+        onSettingsSelected = {}
+    )
 }
