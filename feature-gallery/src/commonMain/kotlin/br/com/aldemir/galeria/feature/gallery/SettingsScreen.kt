@@ -28,6 +28,7 @@ import br.com.aldemir.galeria.core.gallery.hasSystemDeleteConfirmation
 fun SettingsScreen(
     onBack: () -> Unit,
 ) {
+    BackHandler(onBack = onBack)
     Scaffold(
         containerColor = Color.Black,
         topBar = {

@@ -65,6 +65,7 @@ fun PhotoViewerScreen(
     onDelete: (Photo) -> Unit,
     onToggleFavorite: (Photo) -> Unit,
 ) {
+    BackHandler(onBack = onBack)
     val pagerState = rememberPagerState(initialPage = initialIndex) { photos.size }
     var isZoomed by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }

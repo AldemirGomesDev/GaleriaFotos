@@ -43,6 +43,7 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.media3.exoplayer)
             implementation(libs.media3.ui)
+            implementation(libs.androidx.activity.compose)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
