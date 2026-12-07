@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -26,6 +27,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -39,6 +41,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +67,7 @@ fun GalleryScreen(
     onOpenSettings: () -> Unit,
     onOpenAlbums: () -> Unit,
     onSelectAlbum: (String?) -> Unit,
+    onLoadMore: () -> Unit,
     onSelectTab: (GalleryTab) -> Unit,
     onPhotoClick: (Photo) -> Unit,
     onToggleSelection: (String) -> Unit,
@@ -85,6 +89,19 @@ fun GalleryScreen(
         }
     }
 
+    val shouldLoadMore = remember(uiState.photos.size) {
+        derivedStateOf {
+            val lastVisibleItem = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            lastVisibleItem >= uiState.photos.size - 20 && uiState.photos.size > 0
+        }
+    }
+
+    LaunchedEffect(shouldLoadMore.value) {
+        if (shouldLoadMore.value && uiState.hasMore && !uiState.isLoadingMore) {
+            onLoadMore()
+        }
+    }
+
     Scaffold(
         topBar = {
             Column {
@@ -95,6 +112,7 @@ fun GalleryScreen(
                             when {
                                 selectionMode -> "${uiState.selectedIds.size} selecionada(s)"
                                 albumName != null -> albumName
+                                uiState.totalCount > 0 -> "Galeria (${uiState.totalCount})"
                                 else -> "Galeria"
                             }
                         )
@@ -164,11 +182,16 @@ fun GalleryScreen(
                     },
                 )
                 if (!selectionMode) {
+                    val allCount = if (uiState.selectedBucketId == null && uiState.totalCount > 0) {
+                        uiState.totalCount
+                    } else {
+                        uiState.photos.size
+                    }
                     TabRow(selectedTabIndex = uiState.activeTab.ordinal) {
                         Tab(
                             selected = uiState.activeTab == GalleryTab.All,
                             onClick = { onSelectTab(GalleryTab.All) },
-                            text = { Text("Todas (${uiState.photos.size})") },
+                            text = { Text("Todas ($allCount)") },
                         )
                         Tab(
                             selected = uiState.activeTab == GalleryTab.Favorites,
@@ -176,6 +199,9 @@ fun GalleryScreen(
                             text = { Text("Favoritas (${uiState.photos.count { it.isFavorite }})") },
                         )
                     }
+                }
+                if (uiState.isLoadingMore) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
         },
@@ -366,6 +392,7 @@ fun GalleryScreenPreview() {
         onOpenSettings = {},
         onOpenAlbums = {},
         onSelectAlbum = {},
+        onLoadMore = {},
         onSelectTab = {},
         onPhotoClick = {},
         onToggleSelection = {},

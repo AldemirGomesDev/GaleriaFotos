@@ -42,15 +42,60 @@ internal class AndroidGalleryRepository(
     private val context: Context,
 ) : GalleryRepository {
 
-    override suspend fun loadPhotos(): List<Photo> = withContext(Dispatchers.IO) {
-        val media = mutableListOf<Photo>()
-        media += queryCollection(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, isVideo = false)
-        media += queryCollection(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, isVideo = true)
-        // Do mais recente para o mais antigo, pela data efetiva (captura ou modificação).
-        media.sortedWith(compareByDescending { it.dateTaken ?: Long.MIN_VALUE })
+    override suspend fun loadPhotos(limit: Int, offset: Int): List<Photo> = withContext(Dispatchers.IO) {
+        val allMedia = queryAllMediaMeta()
+        val pagedMeta = allMedia.drop(offset).take(limit)
+
+        pagedMeta.mapNotNull { meta ->
+            queryPhotoDetail(meta.id, meta.isVideo)
+        }
     }
 
-    private fun queryCollection(collection: Uri, isVideo: Boolean): List<Photo> {
+    override suspend fun getMediaCount(): Int = withContext(Dispatchers.IO) {
+        val imageCount = queryCount(MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+        val videoCount = queryCount(MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+        imageCount + videoCount
+    }
+
+    private data class MediaMeta(
+        val id: Long,
+        val isVideo: Boolean,
+        val dateTaken: Long,
+    )
+
+    private fun queryAllMediaMeta(): List<MediaMeta> {
+        val list = mutableListOf<MediaMeta>()
+        list += queryMetaCollection(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, isVideo = false)
+        list += queryMetaCollection(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, isVideo = true)
+        return list.sortedByDescending { it.dateTaken }
+    }
+
+    private fun queryMetaCollection(collection: Uri, isVideo: Boolean): List<MediaMeta> {
+        val projection = arrayOf(
+            MediaStore.MediaColumns._ID,
+            MediaStore.MediaColumns.DATE_TAKEN,
+            MediaStore.MediaColumns.DATE_MODIFIED,
+        )
+        val result = mutableListOf<MediaMeta>()
+        context.contentResolver.query(collection, projection, null, null, null)?.use { cursor ->
+            val idCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+            val dateCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_TAKEN)
+            val dateModifiedCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+
+            while (cursor.moveToNext()) {
+                val rawId = cursor.getLong(idCol)
+                val dateTaken = maxOf(
+                    cursor.getLong(dateCol),
+                    cursor.getLong(dateModifiedCol) * 1000L,
+                )
+                result += MediaMeta(rawId, isVideo, dateTaken)
+            }
+        }
+        return result
+    }
+
+    private fun queryPhotoDetail(rawId: Long, isVideo: Boolean): Photo? {
+        val collection = if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         val projection = arrayOf(
             MediaStore.MediaColumns._ID,
             MediaStore.MediaColumns.DISPLAY_NAME,
@@ -62,29 +107,26 @@ internal class AndroidGalleryRepository(
             MediaStore.MediaColumns.BUCKET_ID,
             MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
         )
-        // Do mais recente para o mais antigo, pela data de captura (DATE_TAKEN, em ms) ou,
-        // quando ela não existe, pela data de modificação (DATE_MODIFIED, em s -> *1000).
-        val sortOrder =
-            "MAX(${MediaStore.MediaColumns.DATE_TAKEN}, ${MediaStore.MediaColumns.DATE_MODIFIED} * 1000) DESC"
+        val selection = "${MediaStore.MediaColumns._ID} = ?"
+        val selectionArgs = arrayOf(rawId.toString())
 
-        val result = mutableListOf<Photo>()
-        context.contentResolver.query(collection, projection, null, null, sortOrder)?.use { cursor ->
-            val idCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
-            val nameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
-            val dateCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_TAKEN)
-            val dateModifiedCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
-            val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
-            val widthCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.WIDTH)
-            val heightCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.HEIGHT)
-            val bucketIdCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_ID)
-            val bucketNameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
+        context.contentResolver.query(collection, projection, selection, selectionArgs, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+                val dateCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_TAKEN)
+                val dateModifiedCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+                val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
+                val widthCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.WIDTH)
+                val heightCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.HEIGHT)
+                val bucketIdCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_ID)
+                val bucketNameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
 
-            while (cursor.moveToNext()) {
-                val rawId = cursor.getLong(idCol)
-                result += Photo(
-                    id = if (isVideo) "video:$rawId" else "image:$rawId",
-                    uri = ContentUris.withAppendedId(collection, rawId).toString(),
-                    name = cursor.getString(nameCol) ?: rawId.toString(),
+                val id = cursor.getLong(idCol)
+                return Photo(
+                    id = if (isVideo) "video:$id" else "image:$id",
+                    uri = ContentUris.withAppendedId(collection, id).toString(),
+                    name = cursor.getString(nameCol) ?: id.toString(),
                     dateTaken = maxOf(
                         cursor.getLong(dateCol),
                         cursor.getLong(dateModifiedCol) * 1000L,
@@ -98,7 +140,16 @@ internal class AndroidGalleryRepository(
                 )
             }
         }
-        return result
+        return null
+    }
+
+    private fun queryCount(collection: Uri): Int {
+        val projection = arrayOf(MediaStore.MediaColumns._ID)
+        var count = 0
+        context.contentResolver.query(collection, projection, null, null, null)?.use { cursor ->
+            count = cursor.count
+        }
+        return count
     }
 
     /** Resolve a coleção do MediaStore e o id numérico a partir do [Photo.id] prefixado. */

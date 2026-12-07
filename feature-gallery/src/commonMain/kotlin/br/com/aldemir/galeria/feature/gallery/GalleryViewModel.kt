@@ -24,11 +24,14 @@ data class GalleryUiState(
     val photos: List<Photo> = emptyList(),
     val allPhotos: List<Photo> = emptyList(),
     val albums: List<Album> = emptyList(),
+    val totalCount: Int = 0,
     val selectedBucketId: String? = null,
     val error: String? = null,
     val permissionStatus: PermissionStatus? = null,
     val selectedIds: Set<String> = emptySet(),
     val activeTab: GalleryTab = GalleryTab.All,
+    val isLoadingMore: Boolean = false,
+    val hasMore: Boolean = true,
 )
 
 class GalleryViewModel(
@@ -41,6 +44,9 @@ class GalleryViewModel(
 
     private val _uiState = MutableStateFlow(GalleryUiState())
     val uiState: StateFlow<GalleryUiState> = _uiState.asStateFlow()
+
+    private var currentPage = 0
+    private val pageSize = 50
 
     fun load() {
         viewModelScope.launch {
@@ -84,6 +90,42 @@ class GalleryViewModel(
                 photos = filteredPhotos,
                 selectedIds = emptySet()
             )
+        }
+    }
+
+    fun loadMorePhotos() {
+        val state = _uiState.value
+        if (state.isLoadingMore || !state.hasMore) {
+            return
+        }
+
+        _uiState.update { it.copy(isLoadingMore = true) }
+        viewModelScope.launch {
+            try {
+                currentPage++
+                val nextBatch = withFavorites(repository.loadPhotos(limit = pageSize, offset = currentPage * pageSize))
+                if (nextBatch.isNotEmpty()) {
+                    _uiState.update { currentState ->
+                        val updatedAll = currentState.allPhotos + nextBatch
+                        val filtered = if (currentState.selectedBucketId == null) {
+                            updatedAll
+                        } else {
+                            updatedAll.filter { it.bucketId == currentState.selectedBucketId }
+                        }
+                        currentState.copy(
+                            allPhotos = updatedAll,
+                            photos = filtered,
+                            albums = computeAlbums(updatedAll),
+                            isLoadingMore = false,
+                            hasMore = updatedAll.size < currentState.totalCount,
+                        )
+                    }
+                } else {
+                    _uiState.update { it.copy(isLoadingMore = false, hasMore = false) }
+                }
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isLoadingMore = false) }
+            }
         }
     }
 
@@ -149,10 +191,12 @@ class GalleryViewModel(
 
     /** Recarrega as fotos sem exibir o indicador de carregamento. */
     fun refresh() {
+        currentPage = 0
         viewModelScope.launch {
             if (permission.photoPermissionStatus() != PermissionStatus.Granted) return@launch
             try {
-                val photos = withFavorites(repository.loadPhotos())
+                val total = repository.getMediaCount()
+                val photos = withFavorites(repository.loadPhotos(limit = pageSize, offset = 0))
                 val albums = computeAlbums(photos)
                 _uiState.update { state ->
                     val filteredPhotos = if (state.selectedBucketId == null) {
@@ -164,7 +208,9 @@ class GalleryViewModel(
                         photos = filteredPhotos,
                         allPhotos = photos,
                         albums = albums,
-                        error = null
+                        totalCount = total,
+                        error = null,
+                        hasMore = photos.size < total,
                     )
                 }
             } catch (_: Exception) {
@@ -174,9 +220,11 @@ class GalleryViewModel(
     }
 
     private suspend fun fetchPhotos() {
+        currentPage = 0
         _uiState.value = GalleryUiState(isLoading = true)
         try {
-            val photos = withFavorites(repository.loadPhotos())
+            val total = repository.getMediaCount()
+            val photos = withFavorites(repository.loadPhotos(limit = pageSize, offset = 0))
             val albums = computeAlbums(photos)
             val selectedBucketId = _uiState.value.selectedBucketId
             val filteredPhotos = if (selectedBucketId == null) {
@@ -189,8 +237,10 @@ class GalleryViewModel(
                 photos = filteredPhotos,
                 allPhotos = photos,
                 albums = albums,
+                totalCount = total,
                 selectedBucketId = selectedBucketId,
                 permissionStatus = PermissionStatus.Granted,
+                hasMore = photos.size < total,
             )
         } catch (e: Exception) {
             showError(e.message ?: "Não foi possível carregar as fotos.")

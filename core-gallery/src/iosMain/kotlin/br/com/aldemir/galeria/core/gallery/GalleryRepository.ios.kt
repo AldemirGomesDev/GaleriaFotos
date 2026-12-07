@@ -17,17 +17,24 @@ actual fun hasSystemDeleteConfirmation(): Boolean = false
 
 internal class IosGalleryRepository : GalleryRepository {
 
-    override suspend fun loadPhotos(): List<Photo> = withContext(Dispatchers.Default) {
-        val images = fetchAssets(PHAssetMediaTypeImage, isVideo = false)
-        val videos = fetchAssets(PHAssetMediaTypeVideo, isVideo = true)
-        (images + videos).sortedWith(compareByDescending { it.dateTaken ?: Long.MIN_VALUE })
+    override suspend fun loadPhotos(limit: Int, offset: Int): List<Photo> = withContext(Dispatchers.Default) {
+        val images = fetchAssets(PHAssetMediaTypeImage, isVideo = false, limit)
+        val videos = fetchAssets(PHAssetMediaTypeVideo, isVideo = true, limit)
+        (images + videos).sortedWith(compareByDescending { it.dateTaken ?: Long.MIN_VALUE }).take(limit)
     }
 
-    private fun fetchAssets(mediaType: PHAssetMediaType, isVideo: Boolean): List<Photo> {
+    override suspend fun getMediaCount(): Int = withContext(Dispatchers.Default) {
+        val images = PHAsset.fetchAssetsWithMediaType(PHAssetMediaTypeImage, null)
+        val videos = PHAsset.fetchAssetsWithMediaType(PHAssetMediaTypeVideo, null)
+        (images.count + videos.count).toInt()
+    }
+
+    private fun fetchAssets(mediaType: PHAssetMediaType, isVideo: Boolean, limit: Int): List<Photo> {
         val options = PHFetchOptions().apply {
             sortDescriptors = listOf(
                 NSSortDescriptor(key = "creationDate", ascending = false),
             )
+            fetchLimit = limit.toULong()
         }
         val result = PHAsset.fetchAssetsWithMediaType(mediaType, options)
         val count = result.count.toInt()

@@ -59,6 +59,7 @@ fun App() {
                 onOpenSettings = viewModel::openSettings,
                 onOpenAlbums = { destination = Destination.Albums },
                 onSelectAlbum = viewModel::selectAlbum,
+                onLoadMore = viewModel::loadMorePhotos,
                 onSelectTab = viewModel::selectTab,
                 onPhotoClick = { photo ->
                     val index = uiState.photos.indexOfFirst { it.id == photo.id }
