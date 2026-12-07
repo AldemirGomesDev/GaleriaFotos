@@ -13,11 +13,13 @@ import br.com.aldemir.galeria.core.permission.initPermissionModule
 import br.com.aldemir.galeria.core.permission.notifyPermissionResult
 import br.com.aldemir.galeria.core.sharing.initSharingModule
 import br.com.aldemir.galeria.core.shared.ui.initPhotoLoader
+import br.com.aldemir.galeria.di.initKoin
 
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        initKoin()
         initGalleryModule(applicationContext)
         initGalleryActivity(this)
         initPermissionModule(this)

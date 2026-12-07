@@ -14,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.viewmodel.compose.viewModel
 import br.com.aldemir.galeria.core.navigation.Destination
 import br.com.aldemir.galeria.core.permission.PermissionStatus
 import br.com.aldemir.galeria.feature.gallery.AlbumsScreen
@@ -22,6 +21,7 @@ import br.com.aldemir.galeria.feature.gallery.GalleryScreen
 import br.com.aldemir.galeria.feature.gallery.GalleryViewModel
 import br.com.aldemir.galeria.feature.gallery.PhotoViewerScreen
 import br.com.aldemir.galeria.feature.gallery.SettingsScreen
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun App() {
@@ -29,7 +29,7 @@ fun App() {
     MaterialTheme(
         colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme(),
     ) {
-        val viewModel = viewModel { GalleryViewModel() }
+        val viewModel = koinViewModel<GalleryViewModel>()
         val uiState by viewModel.uiState.collectAsState()
         var destination by remember { mutableStateOf<Destination>(Destination.GalleryList) }
         // Mantém a posição do scroll da galeria ao alternar entre lista e visualização.
