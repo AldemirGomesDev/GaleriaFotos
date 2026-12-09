@@ -7,6 +7,7 @@ import br.com.aldemir.galeria.core.gallery.GalleryRepository
 import br.com.aldemir.galeria.core.gallery.Photo
 import br.com.aldemir.galeria.core.gallery.createGalleryRepository
 import br.com.aldemir.galeria.core.favorites.createFavoritesStore
+import br.com.aldemir.galeria.core.favorites.createEditorStore
 import br.com.aldemir.galeria.core.permission.PermissionStatus
 import br.com.aldemir.galeria.core.permission.createPermissionController
 import br.com.aldemir.galeria.core.sharing.ShareItem
@@ -41,12 +42,13 @@ class GalleryViewModel(
     private val permission = createPermissionController()
     private val sharer = createPhotoSharer()
     private val favorites = createFavoritesStore()
+    private val editorStore = createEditorStore()
 
     private val _uiState = MutableStateFlow(GalleryUiState())
     val uiState: StateFlow<GalleryUiState> = _uiState.asStateFlow()
 
     private var currentPage = 0
-    private val pageSize = 100
+    private val pageSize = 50
 
     fun load() {
         viewModelScope.launch {
@@ -103,7 +105,7 @@ class GalleryViewModel(
         viewModelScope.launch {
             try {
                 currentPage++
-                val nextBatch = withFavorites(repository.loadPhotos(limit = pageSize, offset = currentPage * pageSize))
+                val nextBatch = withMetadata(repository.loadPhotos(limit = pageSize, offset = currentPage * pageSize))
                 if (nextBatch.isNotEmpty()) {
                     _uiState.update { currentState ->
                         val updatedAll = currentState.allPhotos + nextBatch
@@ -148,6 +150,18 @@ class GalleryViewModel(
 
     fun share(photo: Photo) {
         sharer.sharePhoto(photo.uri, photo.name)
+    }
+
+    fun updatePhotoRotation(photoId: String, rotation: Int) {
+        _uiState.update { state ->
+            val updatedAll = state.allPhotos.map {
+                if (it.id == photoId) it.copy(rotation = rotation) else it
+            }
+            val updatedPhotos = state.photos.map {
+                if (it.id == photoId) it.copy(rotation = rotation) else it
+            }
+            state.copy(allPhotos = updatedAll, photos = updatedPhotos)
+        }
     }
 
     fun deletePhoto(photo: Photo, onDeleted: () -> Unit) {
@@ -196,7 +210,7 @@ class GalleryViewModel(
             if (permission.photoPermissionStatus() != PermissionStatus.Granted) return@launch
             try {
                 val total = repository.getMediaCount()
-                val photos = withFavorites(repository.loadPhotos(limit = pageSize, offset = 0))
+                val photos = withMetadata(repository.loadPhotos(limit = pageSize, offset = 0))
                 val albums = computeAlbums(photos)
                 _uiState.update { state ->
                     val filteredPhotos = if (state.selectedBucketId == null) {
@@ -224,7 +238,7 @@ class GalleryViewModel(
         _uiState.value = GalleryUiState(isLoading = true)
         try {
             val total = repository.getMediaCount()
-            val photos = withFavorites(repository.loadPhotos(limit = pageSize, offset = 0))
+            val photos = withMetadata(repository.loadPhotos(limit = pageSize, offset = 0))
             val albums = computeAlbums(photos)
             val selectedBucketId = _uiState.value.selectedBucketId
             val filteredPhotos = if (selectedBucketId == null) {
@@ -260,9 +274,15 @@ class GalleryViewModel(
             .sortedBy { it.name }
     }
 
-    private fun withFavorites(photos: List<Photo>): List<Photo> {
+    private fun withMetadata(photos: List<Photo>): List<Photo> {
         val favoriteIds = favorites.loadFavorites()
-        return photos.map { it.copy(isFavorite = it.id in favoriteIds) }
+        val rotations = editorStore.loadRotations()
+        return photos.map {
+            it.copy(
+                isFavorite = it.id in favoriteIds,
+                rotation = rotations[it.id] ?: 0
+            )
+        }
     }
 
     private fun showPermissionRequired(status: PermissionStatus) {

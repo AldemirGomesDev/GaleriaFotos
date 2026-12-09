@@ -14,6 +14,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Share
@@ -65,6 +66,7 @@ fun PhotoViewerScreen(
     onShare: (Photo) -> Unit,
     onDelete: (Photo) -> Unit,
     onToggleFavorite: (Photo) -> Unit,
+    onEdit: (Photo) -> Unit,
 ) {
     BackHandler(onBack = onBack)
     val pagerState = rememberPagerState(initialPage = initialIndex) { photos.size }
@@ -87,6 +89,19 @@ fun PhotoViewerScreen(
                     }
                 },
                 actions = {
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                        tooltip = { Text("Editar") },
+                        state = rememberTooltipState(),
+                    ) {
+                        IconButton(onClick = { onEdit(photos[pagerState.currentPage]) }) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = "Editar",
+                                tint = Color.White,
+                            )
+                        }
+                    }
                     IconButton(onClick = { onToggleFavorite(photos[pagerState.currentPage]) }) {
                         Icon(
                             imageVector = if (photos[pagerState.currentPage].isFavorite) {
@@ -198,6 +213,22 @@ private fun ZoomablePhoto(
     // alcançar as bordas ao ampliar.
     var imageSize by remember { mutableStateOf(IntSize(photo.width, photo.height)) }
 
+    val rotationInt = (photo.rotation % 360).toInt()
+    val isRotated90Or270 = rotationInt == 90 || rotationInt == 270 || rotationInt == -90 || rotationInt == -270
+    val effectiveWidth = if (isRotated90Or270) imageSize.height else imageSize.width
+    val effectiveHeight = if (isRotated90Or270) imageSize.width else imageSize.height
+
+    val fitScale = if (viewportSize.width > 0 && viewportSize.height > 0 && effectiveWidth > 0 && effectiveHeight > 0) {
+        minOf(
+            viewportSize.width.toFloat() / effectiveWidth.toFloat(),
+            viewportSize.height.toFloat() / effectiveHeight.toFloat()
+        ).coerceAtMost(1f)
+    } else {
+        1f
+    }
+
+    val totalScale = scale * fitScale
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -219,8 +250,8 @@ private fun ZoomablePhoto(
                 )
             }
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = totalScale
+                scaleY = totalScale
                 translationX = offset.x
                 translationY = offset.y
             }
@@ -240,10 +271,10 @@ private fun ZoomablePhoto(
                             scale = newScale
                             offset = clampOffset(
                                 offset = offset + pan,
-                                scale = newScale,
+                                scale = newScale * fitScale,
                                 viewportSize = viewportSize,
-                                imageWidth = imageSize.width,
-                                imageHeight = imageSize.height,
+                                imageWidth = effectiveWidth,
+                                imageHeight = effectiveHeight,
                             )
                             onZoomChanged(newScale > MIN_SCALE)
                             event.changes.forEach { it.consume() }
@@ -251,10 +282,10 @@ private fun ZoomablePhoto(
                             val pan = event.calculatePan()
                             offset = clampOffset(
                                 offset = offset + pan * PAN_SPEED,
-                                scale = scale,
+                                scale = scale * fitScale,
                                 viewportSize = viewportSize,
-                                imageWidth = imageSize.width,
-                                imageHeight = imageSize.height,
+                                imageWidth = effectiveWidth,
+                                imageHeight = effectiveHeight,
                             )
                             event.changes.forEach { it.consume() }
                         }
@@ -269,7 +300,7 @@ private fun ZoomablePhoto(
             model = photo.uri,
             contentDescription = photo.name,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().graphicsLayer(rotationZ = photo.rotation.toFloat()),
             onSuccess = { state ->
                 imageSize = IntSize(state.result.image.width, state.result.image.height)
             },
@@ -288,7 +319,7 @@ private fun clampOffset(
     imageWidth: Int,
     imageHeight: Int,
 ): Offset {
-    if (scale <= MIN_SCALE || viewportSize.width <= 0 || viewportSize.height <= 0 ||
+    if (scale <= 0f || viewportSize.width <= 0 || viewportSize.height <= 0 ||
         imageWidth <= 0 || imageHeight <= 0
     ) {
         return Offset.Zero
@@ -331,6 +362,7 @@ fun PhotoViewerScreenPreview() {
         onBack = {},
         onShare = {},
         onDelete = {},
-        onToggleFavorite = {}
+        onToggleFavorite = {},
+        onEdit = {}
     )
 }
