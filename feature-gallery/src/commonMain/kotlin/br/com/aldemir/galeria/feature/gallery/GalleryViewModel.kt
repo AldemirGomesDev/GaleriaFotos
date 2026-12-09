@@ -46,7 +46,7 @@ class GalleryViewModel(
     val uiState: StateFlow<GalleryUiState> = _uiState.asStateFlow()
 
     private var currentPage = 0
-    private val pageSize = 50
+    private val pageSize = 100
 
     fun load() {
         viewModelScope.launch {
