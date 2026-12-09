@@ -13,6 +13,8 @@ fun initEditorModule(context: Context) {
 
 actual fun createEditorStore(): EditorStore = AndroidEditorStore(appContext)
 
+actual fun getCurrentTimeMillis(): Long = System.currentTimeMillis()
+
 internal class AndroidEditorStore(
     private val context: Context,
 ) : EditorStore {
@@ -24,7 +26,7 @@ internal class AndroidEditorStore(
         val all = prefs.all
         val map = mutableMapOf<String, Int>()
         for ((key, value) in all) {
-            if (value is Int) {
+            if (!key.endsWith("_time") && value is Int) {
                 map[key] = value
             }
         }
@@ -36,6 +38,27 @@ internal class AndroidEditorStore(
             prefs.edit().remove(id).apply()
         } else {
             prefs.edit().putInt(id, rotation).apply()
+        }
+    }
+
+    override fun loadTimestamps(): Map<String, Long> {
+        val all = prefs.all
+        val map = mutableMapOf<String, Long>()
+        for ((key, value) in all) {
+            if (key.endsWith("_time") && value is Long) {
+                val photoId = key.removeSuffix("_time")
+                map[photoId] = value
+            }
+        }
+        return map
+    }
+
+    override fun setTimestamp(id: String, timestamp: Long) {
+        val key = "${id}_time"
+        if (timestamp == 0L) {
+            prefs.edit().remove(key).apply()
+        } else {
+            prefs.edit().putLong(key, timestamp).apply()
         }
     }
 }

@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import br.com.aldemir.galeria.core.gallery.initGalleryActivity
 import br.com.aldemir.galeria.core.gallery.initGalleryModule
 import br.com.aldemir.galeria.core.gallery.notifyDeleteResult
+import br.com.aldemir.galeria.core.gallery.notifyWriteResult
 import br.com.aldemir.galeria.core.favorites.initFavoritesModule
 import br.com.aldemir.galeria.core.favorites.initEditorModule
 import br.com.aldemir.galeria.core.permission.initPermissionModule
@@ -46,5 +47,6 @@ class MainActivity : ComponentActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         notifyDeleteResult(requestCode, resultCode)
+        notifyWriteResult(requestCode, resultCode)
     }
 }

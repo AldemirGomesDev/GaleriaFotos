@@ -16,4 +16,5 @@ data class Photo(
     val bucketId: String = "default",
     val bucketName: String = "Galeria",
     val rotation: Int = 0,
+    val lastModified: Long = 0L,
 )

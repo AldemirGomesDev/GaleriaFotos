@@ -213,22 +213,6 @@ private fun ZoomablePhoto(
     // alcançar as bordas ao ampliar.
     var imageSize by remember { mutableStateOf(IntSize(photo.width, photo.height)) }
 
-    val rotationInt = (photo.rotation % 360).toInt()
-    val isRotated90Or270 = rotationInt == 90 || rotationInt == 270 || rotationInt == -90 || rotationInt == -270
-    val effectiveWidth = if (isRotated90Or270) imageSize.height else imageSize.width
-    val effectiveHeight = if (isRotated90Or270) imageSize.width else imageSize.height
-
-    val fitScale = if (viewportSize.width > 0 && viewportSize.height > 0 && effectiveWidth > 0 && effectiveHeight > 0) {
-        minOf(
-            viewportSize.width.toFloat() / effectiveWidth.toFloat(),
-            viewportSize.height.toFloat() / effectiveHeight.toFloat()
-        ).coerceAtMost(1f)
-    } else {
-        1f
-    }
-
-    val totalScale = scale * fitScale
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -250,8 +234,8 @@ private fun ZoomablePhoto(
                 )
             }
             .graphicsLayer {
-                scaleX = totalScale
-                scaleY = totalScale
+                scaleX = scale
+                scaleY = scale
                 translationX = offset.x
                 translationY = offset.y
             }
@@ -271,10 +255,10 @@ private fun ZoomablePhoto(
                             scale = newScale
                             offset = clampOffset(
                                 offset = offset + pan,
-                                scale = newScale * fitScale,
+                                scale = newScale,
                                 viewportSize = viewportSize,
-                                imageWidth = effectiveWidth,
-                                imageHeight = effectiveHeight,
+                                imageWidth = imageSize.width,
+                                imageHeight = imageSize.height,
                             )
                             onZoomChanged(newScale > MIN_SCALE)
                             event.changes.forEach { it.consume() }
@@ -282,10 +266,10 @@ private fun ZoomablePhoto(
                             val pan = event.calculatePan()
                             offset = clampOffset(
                                 offset = offset + pan * PAN_SPEED,
-                                scale = scale * fitScale,
+                                scale = scale,
                                 viewportSize = viewportSize,
-                                imageWidth = effectiveWidth,
-                                imageHeight = effectiveHeight,
+                                imageWidth = imageSize.width,
+                                imageHeight = imageSize.height,
                             )
                             event.changes.forEach { it.consume() }
                         }
@@ -300,7 +284,7 @@ private fun ZoomablePhoto(
             model = photo.uri,
             contentDescription = photo.name,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().graphicsLayer(rotationZ = photo.rotation.toFloat()),
+            modifier = Modifier.fillMaxSize(),
             onSuccess = { state ->
                 imageSize = IntSize(state.result.image.width, state.result.image.height)
             },
@@ -319,7 +303,7 @@ private fun clampOffset(
     imageWidth: Int,
     imageHeight: Int,
 ): Offset {
-    if (scale <= 0f || viewportSize.width <= 0 || viewportSize.height <= 0 ||
+    if (scale <= MIN_SCALE || viewportSize.width <= 0 || viewportSize.height <= 0 ||
         imageWidth <= 0 || imageHeight <= 0
     ) {
         return Offset.Zero

@@ -102,9 +102,12 @@ fun App() {
             is Destination.PhotoEditor -> PhotoEditorScreen(
                 photo = uiState.photos[current.index],
                 onBack = { destination = Destination.PhotoViewer(current.index) },
-                onSaveSuccess = { rotation ->
-                    viewModel.updatePhotoRotation(uiState.photos[current.index].id, rotation)
-                    destination = Destination.PhotoViewer(current.index)
+                onSaveSuccess = { newUri ->
+                    if (newUri != null) {
+                        viewModel.updatePhotoUri(uiState.photos[current.index].id, newUri)
+                        viewModel.refresh()
+                    }
+                    destination = Destination.GalleryList
                 }
             )
             is Destination.Settings -> SettingsScreen(

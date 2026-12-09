@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -72,7 +71,7 @@ fun PhotoThumbnail(
             model = photo.uri,
             contentDescription = photo.name,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().graphicsLayer(rotationZ = photo.rotation.toFloat()),
+            modifier = Modifier.fillMaxSize(),
         )
 
         if (photo.isVideo) {

@@ -40,14 +40,14 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 fun PhotoEditorScreen(
     photo: Photo,
     onBack: () -> Unit,
-    onSaveSuccess: (Int) -> Unit,
-    viewModel: PhotoEditorViewModel = viewModel(key = photo.id) { PhotoEditorViewModel() },
+    onSaveSuccess: (String?) -> Unit,
+    viewModel: PhotoEditorViewModel = viewModel(key = photo.id) { PhotoEditorViewModel(photo) },
 ) {
     BackHandler(onBack = onBack)
     val uiState by viewModel.uiState.collectAsState()
 
-    LaunchedEffect(photo.rotation) {
-        viewModel.setRotation(photo.rotation)
+    LaunchedEffect(Unit) {
+        viewModel.reset()
     }
 
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
@@ -84,7 +84,7 @@ fun PhotoEditorScreen(
                 actions = {
                     TextButton(
                         onClick = {
-                            viewModel.save(photoId = photo.id, onSaved = onSaveSuccess)
+                            viewModel.save(onSaved = onSaveSuccess)
                         },
                         enabled = !uiState.isSaving
                     ) {
@@ -146,8 +146,7 @@ fun PhotoEditorScreenPreview() {
             dateTaken = 123456789L,
             sizeBytes = 1024,
             width = 1080,
-            height = 1920,
-            rotation = 90
+            height = 1920
         ),
         onBack = {},
         onSaveSuccess = {}

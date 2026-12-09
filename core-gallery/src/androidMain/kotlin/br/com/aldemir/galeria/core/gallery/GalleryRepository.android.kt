@@ -3,6 +3,9 @@ package br.com.aldemir.galeria.core.gallery
 import android.app.Activity
 import android.content.ContentUris
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -10,17 +13,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private const val DELETE_REQUEST_CODE = 2001
+private const val WRITE_REQUEST_CODE = 2002
 
 private lateinit var appContext: Context
 private var galleryActivity: Activity? = null
 private var pendingDeleteCallback: ((Boolean) -> Unit)? = null
+
+private var pendingSaveUri: Uri? = null
+private var pendingSaveBitmap: Bitmap? = null
+private var pendingSaveOriginalUri: String? = null
+private var pendingSaveStringCallback: ((String?) -> Unit)? = null
 
 /** Deve ser chamado uma vez, na inicialização do app Android. */
 fun initGalleryModule(context: Context) {
     appContext = context.applicationContext
 }
 
-/** Deve ser chamado uma vez, na Activity principal (necessário para exclusão com confirmação). */
+/** Deve ser chamado uma vez, na Activity principal (necessário para exclusão/edição com confirmação). */
 fun initGalleryActivity(activity: Activity) {
     galleryActivity = activity
 }
@@ -33,10 +42,105 @@ fun notifyDeleteResult(requestCode: Int, resultCode: Int) {
     pendingDeleteCallback = null
 }
 
+/** Encaminhado pela Activity em [Activity.onActivityResult] ao concluir a edição/gravação. */
+fun notifyWriteResult(requestCode: Int, resultCode: Int) {
+    if (requestCode != WRITE_REQUEST_CODE) return
+    val success = resultCode == Activity.RESULT_OK
+    if (success) {
+        val uri = pendingSaveUri
+        val bitmap = pendingSaveBitmap
+        val originalUri = pendingSaveOriginalUri
+        if (uri != null && bitmap != null && originalUri != null) {
+            try {
+                appContext.contentResolver.openOutputStream(uri, "w")?.use { out ->
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                }
+                val cachedBustedUri = "$originalUri?t=${System.currentTimeMillis()}"
+                pendingSaveStringCallback?.invoke(cachedBustedUri)
+            } catch (e: Exception) {
+                e.printStackTrace()
+                pendingSaveStringCallback?.invoke(null)
+            }
+        } else {
+            pendingSaveStringCallback?.invoke(null)
+        }
+    } else {
+        pendingSaveStringCallback?.invoke(null)
+    }
+    pendingSaveUri = null
+    pendingSaveBitmap = null
+    pendingSaveOriginalUri = null
+    pendingSaveStringCallback = null
+}
+
 actual fun createGalleryRepository(): GalleryRepository = AndroidGalleryRepository(appContext)
 
 actual fun hasSystemDeleteConfirmation(): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+
+actual suspend fun saveRotatedPhoto(uriString: String, rotationDegrees: Float, onResult: (String?) -> Unit) {
+    if (rotationDegrees == 0f) {
+        onResult(uriString)
+        return
+    }
+    withContext(Dispatchers.IO) {
+        try {
+            val baseUriString = uriString.substringBefore("?t=")
+            val uri = Uri.parse(baseUriString)
+            val inputStream = appContext.contentResolver.openInputStream(uri)
+            if (inputStream == null) {
+                onResult(null)
+                return@withContext
+            }
+            val bitmap = BitmapFactory.decodeStream(inputStream)
+            inputStream.close()
+
+            val matrix = Matrix().apply {
+                postRotate(rotationDegrees)
+            }
+            val rotatedBitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val activity = galleryActivity
+                if (activity == null) {
+                    try {
+                        appContext.contentResolver.openOutputStream(uri, "w")?.use { out ->
+                            rotatedBitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                        }
+                        onResult("$baseUriString?t=${System.currentTimeMillis()}")
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                        onResult(null)
+                    }
+                    return@withContext
+                }
+
+                pendingSaveUri = uri
+                pendingSaveBitmap = rotatedBitmap
+                pendingSaveOriginalUri = baseUriString
+                pendingSaveStringCallback = onResult
+
+                val pendingIntent = MediaStore.createWriteRequest(appContext.contentResolver, listOf(uri))
+                activity.startIntentSenderForResult(
+                    pendingIntent.intentSender,
+                    WRITE_REQUEST_CODE,
+                    null,
+                    0,
+                    0,
+                    0,
+                )
+            } else {
+                appContext.contentResolver.openOutputStream(uri, "w")?.use { out ->
+                    rotatedBitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                }
+                onResult("$baseUriString?t=${System.currentTimeMillis()}")
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            onResult(null)
+        }
+    }
+}
 
 internal class AndroidGalleryRepository(
     private val context: Context,

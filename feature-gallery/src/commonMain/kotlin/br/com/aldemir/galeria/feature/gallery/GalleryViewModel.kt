@@ -48,7 +48,7 @@ class GalleryViewModel(
     val uiState: StateFlow<GalleryUiState> = _uiState.asStateFlow()
 
     private var currentPage = 0
-    private val pageSize = 50
+    private val pageSize = 100
 
     fun load() {
         viewModelScope.launch {
@@ -152,13 +152,13 @@ class GalleryViewModel(
         sharer.sharePhoto(photo.uri, photo.name)
     }
 
-    fun updatePhotoRotation(photoId: String, rotation: Int) {
+    fun updatePhotoUri(photoId: String, newUri: String) {
         _uiState.update { state ->
             val updatedAll = state.allPhotos.map {
-                if (it.id == photoId) it.copy(rotation = rotation) else it
+                if (it.id == photoId) it.copy(uri = newUri) else it
             }
             val updatedPhotos = state.photos.map {
-                if (it.id == photoId) it.copy(rotation = rotation) else it
+                if (it.id == photoId) it.copy(uri = newUri) else it
             }
             state.copy(allPhotos = updatedAll, photos = updatedPhotos)
         }
@@ -277,10 +277,16 @@ class GalleryViewModel(
     private fun withMetadata(photos: List<Photo>): List<Photo> {
         val favoriteIds = favorites.loadFavorites()
         val rotations = editorStore.loadRotations()
-        return photos.map {
-            it.copy(
-                isFavorite = it.id in favoriteIds,
-                rotation = rotations[it.id] ?: 0
+        val timestamps = editorStore.loadTimestamps()
+        return photos.map { photo ->
+            val time = timestamps[photo.id] ?: 0L
+            val cleanUri = photo.uri.substringBefore("?t=")
+            val finalUri = if (time > 0L) "$cleanUri?t=$time" else cleanUri
+            photo.copy(
+                uri = finalUri,
+                isFavorite = photo.id in favoriteIds,
+                rotation = rotations[photo.id] ?: 0,
+                lastModified = time,
             )
         }
     }

@@ -15,8 +15,8 @@ actual fun createGalleryRepository(): GalleryRepository = IosGalleryRepository()
 
 actual fun hasSystemDeleteConfirmation(): Boolean = false
 
-actual suspend fun saveRotatedPhoto(uriString: String, rotationDegrees: Float): String? = withContext(Dispatchers.Default) {
-    uriString
+actual suspend fun saveRotatedPhoto(uriString: String, rotationDegrees: Float, onResult: (String?) -> Unit) {
+    onResult(uriString)
 }
 
 internal class IosGalleryRepository : GalleryRepository {
