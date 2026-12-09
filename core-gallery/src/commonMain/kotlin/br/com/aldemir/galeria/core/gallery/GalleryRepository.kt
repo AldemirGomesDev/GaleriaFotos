@@ -8,7 +8,7 @@ package br.com.aldemir.galeria.core.gallery
  * - iOS: PHPhotoLibrary
  */
 interface GalleryRepository {
-    suspend fun loadPhotos(limit: Int = 100, offset: Int = 0): List<Photo>
+    suspend fun loadPhotos(limit: Int = 50, offset: Int = 0): List<Photo>
 
     /** Retorna o número total de mídias (fotos e vídeos) disponíveis no dispositivo. */
     suspend fun getMediaCount(): Int
@@ -28,7 +28,7 @@ expect fun createGalleryRepository(): GalleryRepository
 
 /**
  * Indica se a plataforma já apresenta um dialog nativo de confirmação ao excluir mídia
- * (ex.: Android 11+ via MediaStore.createDeleteRequest). Когда `false`, a UI deve exibir
+ * (ex.: Android 11+ via MediaStore.createDeleteRequest). Quando `false`, a UI deve exibir
  * sua própria confirmação antes de excluir.
  */
 expect fun hasSystemDeleteConfirmation(): Boolean

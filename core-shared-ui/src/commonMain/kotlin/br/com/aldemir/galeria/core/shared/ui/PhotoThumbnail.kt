@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -71,7 +72,7 @@ fun PhotoThumbnail(
             model = photo.uri,
             contentDescription = photo.name,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().graphicsLayer(rotationZ = photo.rotation.toFloat()),
         )
 
         if (photo.isVideo) {
@@ -114,28 +115,26 @@ fun PhotoThumbnail(
                 Text(
                     text = "✓",
                     color = MaterialTheme.colorScheme.onPrimary,
-                    fontSize = 14.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                 )
             }
-        }
-
-        if (onToggleFavorite != null) {
+        } else if (onToggleFavorite != null) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(4.dp)
-                    .size(28.dp)
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .size(32.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.35f))
+                    .background(Color.Black.copy(alpha = 0.45f))
                     .clickable { onToggleFavorite() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = if (photo.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    contentDescription = if (photo.isFavorite) "Remover dos favoritos" else "Adicionar aos favoritos",
+                    contentDescription = if (photo.isFavorite) "Favorito" else "Não favorito",
                     tint = if (photo.isFavorite) Color(0xFFE53935) else Color.White,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }

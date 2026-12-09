@@ -15,4 +15,5 @@ data class Photo(
     val isVideo: Boolean = false,
     val bucketId: String = "default",
     val bucketName: String = "Galeria",
+    val rotation: Int = 0,
 )

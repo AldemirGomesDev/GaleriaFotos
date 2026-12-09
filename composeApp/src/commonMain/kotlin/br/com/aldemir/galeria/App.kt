@@ -19,6 +19,7 @@ import br.com.aldemir.galeria.core.permission.PermissionStatus
 import br.com.aldemir.galeria.feature.gallery.AlbumsScreen
 import br.com.aldemir.galeria.feature.gallery.GalleryScreen
 import br.com.aldemir.galeria.feature.gallery.GalleryViewModel
+import br.com.aldemir.galeria.feature.gallery.PhotoEditorScreen
 import br.com.aldemir.galeria.feature.gallery.PhotoViewerScreen
 import br.com.aldemir.galeria.feature.gallery.SettingsScreen
 import org.koin.compose.viewmodel.koinViewModel
@@ -93,6 +94,18 @@ fun App() {
                     }
                 },
                 onToggleFavorite = viewModel::toggleFavorite,
+                onEdit = { photo ->
+                    val index = uiState.photos.indexOfFirst { it.id == photo.id }
+                    if (index >= 0) destination = Destination.PhotoEditor(index)
+                }
+            )
+            is Destination.PhotoEditor -> PhotoEditorScreen(
+                photo = uiState.photos[current.index],
+                onBack = { destination = Destination.PhotoViewer(current.index) },
+                onSaveSuccess = { rotation ->
+                    viewModel.updatePhotoRotation(uiState.photos[current.index].id, rotation)
+                    destination = Destination.PhotoViewer(current.index)
+                }
             )
             is Destination.Settings -> SettingsScreen(
                 onBack = {

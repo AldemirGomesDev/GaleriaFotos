@@ -9,6 +9,7 @@ import br.com.aldemir.galeria.core.gallery.initGalleryActivity
 import br.com.aldemir.galeria.core.gallery.initGalleryModule
 import br.com.aldemir.galeria.core.gallery.notifyDeleteResult
 import br.com.aldemir.galeria.core.favorites.initFavoritesModule
+import br.com.aldemir.galeria.core.favorites.initEditorModule
 import br.com.aldemir.galeria.core.permission.initPermissionModule
 import br.com.aldemir.galeria.core.permission.notifyPermissionResult
 import br.com.aldemir.galeria.core.sharing.initSharingModule
@@ -19,8 +20,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        initKoin()
         initGalleryModule(applicationContext)
+        initEditorModule(applicationContext)
+        initKoin()
         initGalleryActivity(this)
         initPermissionModule(this)
         initFavoritesModule(applicationContext)
