@@ -26,6 +26,9 @@ interface GalleryRepository {
 /** Salva uma foto com rotação física aplicada ao arquivo original, retornando a nova URI (com cache buster). */
 expect suspend fun saveRotatedPhoto(uriString: String, rotationDegrees: Float, onResult: (String?) -> Unit)
 
+/** Salva uma foto recortada aplicando o retângulo [cropRect] ao arquivo original, retornando a nova URI (com cache buster). */
+expect suspend fun saveCroppedPhoto(uriString: String, cropRect: CropRect, onResult: (String?) -> Unit)
+
 /** Fábrica multiplataforma resolvida por expect/actual. */
 expect fun createGalleryRepository(): GalleryRepository
 
