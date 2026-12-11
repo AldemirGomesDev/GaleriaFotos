@@ -19,6 +19,10 @@ actual suspend fun saveRotatedPhoto(uriString: String, rotationDegrees: Float, o
     onResult(uriString)
 }
 
+actual suspend fun saveCroppedPhoto(uriString: String, cropRect: CropRect, onResult: (String?) -> Unit) {
+    onResult(uriString)
+}
+
 internal class IosGalleryRepository : GalleryRepository {
 
     override suspend fun loadPhotos(limit: Int, offset: Int): List<Photo> = withContext(Dispatchers.Default) {
