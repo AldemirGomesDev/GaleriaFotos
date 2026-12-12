@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -62,12 +63,14 @@ fun PhotoEditorScreen(
     }
 
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
-    var imageSize by remember { mutableStateOf(IntSize(photo.width, photo.height)) }
+    var imageSize by remember(photo.uri) { mutableStateOf(IntSize.Zero) }
 
     val rotationInt = (uiState.rotationDegrees % 360f).toInt()
     val isRotated90Or270 = rotationInt == 90 || rotationInt == 270 || rotationInt == -90 || rotationInt == -270
-    val effectiveWidth = if (isRotated90Or270) imageSize.height else imageSize.width
-    val effectiveHeight = if (isRotated90Or270) imageSize.width else imageSize.height
+    val actualWidth = if (imageSize.width > 0) imageSize.width else photo.width
+    val actualHeight = if (imageSize.height > 0) imageSize.height else photo.height
+    val effectiveWidth = if (isRotated90Or270) actualHeight else actualWidth
+    val effectiveHeight = if (isRotated90Or270) actualWidth else actualHeight
 
     val fitScale = if (isRotated90Or270) {
         if (viewportSize.width > 0 && viewportSize.height > 0 && effectiveWidth > 0 && effectiveHeight > 0) {
@@ -115,6 +118,7 @@ fun PhotoEditorScreen(
                 containerColor = Color.DarkGray,
                 contentColor = Color.White
             ) {
+                Spacer(modifier = Modifier.weight(1f))
                 if (!uiState.isCropping) {
                     IconButton(onClick = { viewModel.rotateClockwise() }) {
                         Icon(Icons.AutoMirrored.Filled.RotateRight, contentDescription = "Girar 90°")
@@ -123,6 +127,7 @@ fun PhotoEditorScreen(
                 IconButton(onClick = { viewModel.toggleCropping() }) {
                     Icon(Icons.Default.Crop, contentDescription = "Cortar")
                 }
+                Spacer(modifier = Modifier.weight(1f))
             }
         }
     ) { padding ->
@@ -193,7 +198,6 @@ fun CropOverlay(
     var activeHandle by remember { mutableStateOf(CropHandle.None) }
     var currentCrop by remember { mutableStateOf(cropRect) }
 
-    // Sincroniza o estado local quando o cropRect externo é atualizado (ex: após o término do drag)
     LaunchedEffect(cropRect) {
         if (currentCrop != cropRect) {
             currentCrop = cropRect
@@ -319,7 +323,7 @@ fun CropOverlay(
 
             // Abre o furo transparente apenas na área real da imagem
             drawRect(
-                color =Color.Transparent,
+                color = Color.Transparent,
                 topLeft = Offset(left, top),
                 size = androidx.compose.ui.geometry.Size(right - left, bottom - top),
                 blendMode = BlendMode.Clear
