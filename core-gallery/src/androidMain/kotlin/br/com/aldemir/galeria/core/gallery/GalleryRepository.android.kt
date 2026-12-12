@@ -142,7 +142,7 @@ actual suspend fun saveRotatedPhoto(uriString: String, rotationDegrees: Float, o
     }
 }
 
-actual suspend fun saveCroppedPhoto(uriString: String, cropRect: CropRect, onResult: (String?) -> Unit) {
+actual suspend fun saveCroppedPhoto(uriString: String, cropRect: CropRect, rotationDegrees: Float, onResult: (String?) -> Unit) {
     withContext(Dispatchers.IO) {
         try {
             val baseUriString = uriString.substringBefore("?t=")
@@ -155,12 +155,21 @@ actual suspend fun saveCroppedPhoto(uriString: String, cropRect: CropRect, onRes
             val bitmap = BitmapFactory.decodeStream(inputStream)
             inputStream.close()
 
-            val startX = (cropRect.left * bitmap.width).toInt().coerceIn(0, bitmap.width - 1)
-            val startY = (cropRect.top * bitmap.height).toInt().coerceIn(0, bitmap.height - 1)
-            val cropWidth = ((cropRect.right - cropRect.left) * bitmap.width).toInt().coerceIn(1, bitmap.width - startX)
-            val cropHeight = ((cropRect.bottom - cropRect.top) * bitmap.height).toInt().coerceIn(1, bitmap.height - startY)
+            // 1. Aplica a rotação primeiro, se houver
+            val rotatedBitmap = if (rotationDegrees != 0f) {
+                val matrix = Matrix().apply { postRotate(rotationDegrees) }
+                Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+            } else {
+                bitmap
+            }
 
-            val croppedBitmap = Bitmap.createBitmap(bitmap, startX, startY, cropWidth, cropHeight)
+            // 2. Aplica o corte sobre o bitmap já rotacionado
+            val startX = (cropRect.left * rotatedBitmap.width).toInt().coerceIn(0, rotatedBitmap.width - 1)
+            val startY = (cropRect.top * rotatedBitmap.height).toInt().coerceIn(0, rotatedBitmap.height - 1)
+            val cropWidth = ((cropRect.right - cropRect.left) * rotatedBitmap.width).toInt().coerceIn(1, rotatedBitmap.width - startX)
+            val cropHeight = ((cropRect.bottom - cropRect.top) * rotatedBitmap.height).toInt().coerceIn(1, rotatedBitmap.height - startY)
+
+            val croppedBitmap = Bitmap.createBitmap(rotatedBitmap, startX, startY, cropWidth, cropHeight)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val activity = galleryActivity

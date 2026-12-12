@@ -19,7 +19,7 @@ actual suspend fun saveRotatedPhoto(uriString: String, rotationDegrees: Float, o
     onResult(uriString)
 }
 
-actual suspend fun saveCroppedPhoto(uriString: String, cropRect: CropRect, onResult: (String?) -> Unit) {
+actual suspend fun saveCroppedPhoto(uriString: String, cropRect: CropRect, rotationDegrees: Float, onResult: (String?) -> Unit) {
     onResult(uriString)
 }
 

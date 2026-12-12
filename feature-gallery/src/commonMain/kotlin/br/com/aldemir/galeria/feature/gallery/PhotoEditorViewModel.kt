@@ -50,7 +50,7 @@ class PhotoEditorViewModel(
             val currentRotation = _uiState.value.rotationDegrees
 
             if (_uiState.value.isCropping && _uiState.value.cropRect != CropRect(0.1f, 0.1f, 0.9f, 0.9f)) {
-                saveCroppedPhoto(photo.uri, _uiState.value.cropRect) { newUri ->
+                saveCroppedPhoto(photo.uri, _uiState.value.cropRect, currentRotation) { newUri ->
                     if (newUri != null) {
                         editorStore.setTimestamp(photo.id, getCurrentTimeMillis())
                     }
