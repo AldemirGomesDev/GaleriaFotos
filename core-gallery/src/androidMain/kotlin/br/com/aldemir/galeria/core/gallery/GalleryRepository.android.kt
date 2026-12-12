@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -78,6 +79,38 @@ actual fun createGalleryRepository(): GalleryRepository = AndroidGalleryReposito
 actual fun hasSystemDeleteConfirmation(): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
+private fun loadBitmapWithExif(context: Context, uri: Uri, additionalRotation: Float): Bitmap? {
+    val inputStream = context.contentResolver.openInputStream(uri) ?: return null
+    val bitmap = BitmapFactory.decodeStream(inputStream)
+    inputStream.close()
+
+    var totalRotation = additionalRotation
+    try {
+        context.contentResolver.openInputStream(uri)?.use { exifStream ->
+            val exif = ExifInterface(exifStream)
+            val orientation = exif.getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+            val exifDegrees = when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                else -> 0f
+            }
+            totalRotation += exifDegrees
+        }
+    } catch (e: Exception) {
+        e.printStackTrace()
+    }
+
+    if (totalRotation != 0f) {
+        val matrix = Matrix().apply { postRotate(totalRotation) }
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    }
+    return bitmap
+}
+
 actual suspend fun saveRotatedPhoto(uriString: String, rotationDegrees: Float, onResult: (String?) -> Unit) {
     if (rotationDegrees == 0f) {
         onResult(uriString)
@@ -87,18 +120,10 @@ actual suspend fun saveRotatedPhoto(uriString: String, rotationDegrees: Float, o
         try {
             val baseUriString = uriString.substringBefore("?t=")
             val uri = Uri.parse(baseUriString)
-            val inputStream = appContext.contentResolver.openInputStream(uri)
-            if (inputStream == null) {
+            val rotatedBitmap = loadBitmapWithExif(appContext, uri, rotationDegrees) ?: run {
                 onResult(null)
                 return@withContext
             }
-            val bitmap = BitmapFactory.decodeStream(inputStream)
-            inputStream.close()
-
-            val matrix = Matrix().apply {
-                postRotate(rotationDegrees)
-            }
-            val rotatedBitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val activity = galleryActivity
@@ -132,6 +157,65 @@ actual suspend fun saveRotatedPhoto(uriString: String, rotationDegrees: Float, o
             } else {
                 appContext.contentResolver.openOutputStream(uri, "w")?.use { out ->
                     rotatedBitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                }
+                onResult("$baseUriString?t=${System.currentTimeMillis()}")
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            onResult(null)
+        }
+    }
+}
+
+actual suspend fun saveCroppedPhoto(uriString: String, cropRect: CropRect, rotationDegrees: Float, onResult: (String?) -> Unit) {
+    withContext(Dispatchers.IO) {
+        try {
+            val baseUriString = uriString.substringBefore("?t=")
+            val uri = Uri.parse(baseUriString)
+            val rotatedBitmap = loadBitmapWithExif(appContext, uri, rotationDegrees) ?: run {
+                onResult(null)
+                return@withContext
+            }
+
+            val startX = (cropRect.left * rotatedBitmap.width).toInt().coerceIn(0, rotatedBitmap.width - 1)
+            val startY = (cropRect.top * rotatedBitmap.height).toInt().coerceIn(0, rotatedBitmap.height - 1)
+            val cropWidth = ((cropRect.right - cropRect.left) * rotatedBitmap.width).toInt().coerceIn(1, rotatedBitmap.width - startX)
+            val cropHeight = ((cropRect.bottom - cropRect.top) * rotatedBitmap.height).toInt().coerceIn(1, rotatedBitmap.height - startY)
+
+            val croppedBitmap = Bitmap.createBitmap(rotatedBitmap, startX, startY, cropWidth, cropHeight)
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val activity = galleryActivity
+                if (activity == null) {
+                    try {
+                        appContext.contentResolver.openOutputStream(uri, "w")?.use { out ->
+                            croppedBitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                        }
+                        onResult("$baseUriString?t=${System.currentTimeMillis()}")
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                        onResult(null)
+                    }
+                    return@withContext
+                }
+
+                pendingSaveUri = uri
+                pendingSaveBitmap = croppedBitmap
+                pendingSaveOriginalUri = baseUriString
+                pendingSaveStringCallback = onResult
+
+                val pendingIntent = MediaStore.createWriteRequest(appContext.contentResolver, listOf(uri))
+                activity.startIntentSenderForResult(
+                    pendingIntent.intentSender,
+                    WRITE_REQUEST_CODE,
+                    null,
+                    0,
+                    0,
+                    0,
+                )
+            } else {
+                appContext.contentResolver.openOutputStream(uri, "w")?.use { out ->
+                    croppedBitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
                 }
                 onResult("$baseUriString?t=${System.currentTimeMillis()}")
             }
